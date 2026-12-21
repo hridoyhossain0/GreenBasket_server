@@ -1,23 +1,24 @@
 import { MongoClient } from 'mongodb';
-import "dotenv/config";
+import 'dotenv/config';
 
-const client = new MongoClient(process.env.MONGODB_URI as string);
+const mongoUri = process.env.MONGODB_URI;
 
-export async function connectToMongoDB() {
-  try {
-    await client.connect();
-    console.log("You successfully connected to MongoDB!");
-    return client;
-  } catch (err) {
-    console.dir(err);
-  }
+if (!mongoUri) {
+  throw new Error('MONGODB_URI is required.');
 }
 
-const db = client.db('GreenBasket');
+export const mongoClient = new MongoClient(mongoUri);
+
+export async function connectToMongoDB() {
+  await mongoClient.connect();
+  console.log('You successfully connected to MongoDB!');
+  return mongoClient;
+}
+
+const db = mongoClient.db(process.env.MONGODB_DB_NAME || 'GreenBasket');
 
 export default db;
 
-// Call this only when your application terminates
 export async function disconnectFromMongoDB() {
-  await client.close();
+  await mongoClient.close();
 }
