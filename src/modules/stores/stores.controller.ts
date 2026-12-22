@@ -11,7 +11,7 @@ import { storesService } from './stores.service.ts';
 
 const listPublicStores = asyncHandler(async (_req: Request, res: Response) => {
   const stores = await storesService.listPublicStores();
-  return sendSuccess(res, { stores });
+  return sendSuccess(res, stores);
 });
 
 const createStore = asyncHandler(async (req: Request, res: Response) => {
@@ -22,7 +22,7 @@ const createStore = asyncHandler(async (req: Request, res: Response) => {
 
 const listAdminStores = asyncHandler(async (_req: Request, res: Response) => {
   const stores = await storesService.listAdminStores();
-  return sendSuccess(res, { stores });
+  return sendSuccess(res, stores);
 });
 
 const getAdminStoreById = asyncHandler(async (req: Request, res: Response) => {
