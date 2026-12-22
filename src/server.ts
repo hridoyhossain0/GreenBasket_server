@@ -1,5 +1,6 @@
 import app from './app.ts';
 import { connectToMongoDB, disconnectFromMongoDB } from './config/db.ts';
+import { ensureCategoryIndexes } from './modules/categories/categories.model.ts';
 import { ensureStoreIndexes } from './modules/stores/stores.model.ts';
 
 const port = Number(process.env.PORT || 3000);
@@ -7,6 +8,7 @@ const port = Number(process.env.PORT || 3000);
 async function bootstrap() {
   await connectToMongoDB();
   await ensureStoreIndexes();
+  await ensureCategoryIndexes();
 
   const server = app.listen(port, () => {
     console.log(`GreenBasket API listening on port ${port}`);
