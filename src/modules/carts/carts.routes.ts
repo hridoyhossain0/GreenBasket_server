@@ -5,12 +5,12 @@ import { cartsController } from './carts.controller.ts';
 export const cartsRouter = Router();
 
 // Customer-only marketplace cart
-cartsRouter.use(requireAuth, requireRole('CUSTOMER'));
+const customerOnly = [requireAuth, requireRole('CUSTOMER')] as const;
 
-cartsRouter.get('/cart', cartsController.getCart);
-cartsRouter.delete('/cart', cartsController.clearCart);
-cartsRouter.post('/cart/items', cartsController.addItem);
-cartsRouter.patch('/cart/items/:itemId', cartsController.updateItem);
-cartsRouter.delete('/cart/items/:itemId', cartsController.removeItem);
+cartsRouter.get('/cart', ...customerOnly, cartsController.getCart);
+cartsRouter.delete('/cart', ...customerOnly, cartsController.clearCart);
+cartsRouter.post('/cart/items', ...customerOnly, cartsController.addItem);
+cartsRouter.patch('/cart/items/:itemId', ...customerOnly, cartsController.updateItem);
+cartsRouter.delete('/cart/items/:itemId', ...customerOnly, cartsController.removeItem);
 
 export default cartsRouter;
