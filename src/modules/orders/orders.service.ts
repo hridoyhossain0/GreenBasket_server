@@ -35,6 +35,7 @@ import {
   type OrderStatus,
   type OrderStatusUpdateInput,
 } from './orders.model.ts';
+import { paymentsCollection } from '../payments/payments.model.ts';
 
 interface AuthUserDocument {
   _id: ObjectId;
@@ -224,7 +225,7 @@ const createOrderFromCart = async (
         field: 'Idempotency-Key',
       });
     }
-    return existing.result;
+    return existing.result as CheckoutOrderResult;
   }
 
   const session = mongoClient.startSession();
@@ -240,7 +241,7 @@ const createOrderFromCart = async (
             field: 'Idempotency-Key',
           });
         }
-        return existingInTxn.result;
+        return existingInTxn.result as CheckoutOrderResult;
       }
 
       const cart = await cartsCollection.findOne({ customerId: customerObjectId }, { session });
@@ -746,6 +747,25 @@ const cancelExpiredUnpaidOnlineOrder = async (orderId: string): Promise<OrderRes
         { session, returnDocument: 'after' },
       );
       if (!updated) return null;
+
+      // Keep payment record in sync (one payment attempt per order).
+      await paymentsCollection.updateMany(
+        {
+          orderId: _id,
+          status: { $in: ['INITIATED', 'PENDING'] },
+        },
+        {
+          $set: { status: 'CANCELLED', updatedAt: now },
+          $push: {
+            callbackEvents: {
+              eventType: 'CANCEL',
+              receivedAt: now,
+              verificationResult: 'EXPIRED_TIMEOUT',
+            },
+          },
+        },
+        { session },
+      );
 
       await releaseOrderStockOnce(updated as Order, session);
 

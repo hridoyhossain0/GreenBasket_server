@@ -5,6 +5,8 @@ import { errorHandler, notFoundHandler } from './middlewares/errorHandler.ts';
 const app: Express = express();
 
 app.use(express.json());
+// SSLCommerz browser callbacks may POST as application/x-www-form-urlencoded.
+app.use(express.urlencoded({ extended: true }));
 
 app.get('/health', (_req: Request, res: Response) => {
   res.status(200).json({ success: true, data: { status: 'ok' } });

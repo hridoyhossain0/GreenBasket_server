@@ -183,12 +183,12 @@ export interface OrderStatusUpdateInput {
   note?: string;
 }
 
-export interface CheckoutIdempotencyDocument {
+export interface CheckoutIdempotencyDocument<T = unknown> {
   customerId: ObjectId;
   key: string;
   scope: IdempotencyScope;
   payloadHash: string;
-  result: CheckoutOrderResult;
+  result: T;
   createdAt: Date;
   expiresAt: Date;
 }

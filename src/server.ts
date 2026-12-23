@@ -3,6 +3,7 @@ import { connectToMongoDB, disconnectFromMongoDB } from './config/db.ts';
 import { ensureCartIndexes } from './modules/carts/carts.model.ts';
 import { ensureCategoryIndexes } from './modules/categories/categories.model.ts';
 import { ensureOrderIndexes } from './modules/orders/orders.model.ts';
+import { ensurePaymentIndexes } from './modules/payments/payments.model.ts';
 import { ensureProductIndexes } from './modules/products/products.model.ts';
 import { ensureStoreIndexes } from './modules/stores/stores.model.ts';
 
@@ -15,6 +16,7 @@ async function bootstrap() {
   await ensureProductIndexes();
   await ensureCartIndexes();
   await ensureOrderIndexes();
+  await ensurePaymentIndexes();
 
   const server = app.listen(port, () => {
     console.log(`GreenBasket API listening on port ${port}`);
