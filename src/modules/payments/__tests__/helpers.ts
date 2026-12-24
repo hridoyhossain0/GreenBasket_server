@@ -7,7 +7,8 @@ import { ensureCategoryIndexes } from '../../categories/categories.model.ts';
 import { ensureProductIndexes } from '../../products/products.model.ts';
 import { ensureStoreIndexes } from '../../stores/stores.model.ts';
 import { ensureCartIndexes } from '../../carts/carts.model.ts';
-import { ensureOrderIndexes, generateOrderNumber, ordersCollection, checkoutIdempotencyKeysCollection, auditLogsCollection } from '../../orders/orders.model.ts';
+import { ensureOrderIndexes, generateOrderNumber, ordersCollection, auditLogsCollection } from '../../orders/orders.model.ts';
+import { checkoutIdempotencyKeysCollection } from '../../checkoutIdempotencyKeys/checkoutIdempotencyKeys.model.ts';
 import { ensurePaymentIndexes, generateTransactionId, paymentsCollection } from '../payments.model.ts';
 
 export { db, mongoClient, ordersCollection, paymentsCollection, checkoutIdempotencyKeysCollection, auditLogsCollection };
@@ -88,12 +89,23 @@ export const seedProduct = async (storeId: ObjectId, overrides: Partial<{ _id: O
   return doc;
 };
 
-export const seedUser = async (overrides: Partial<{ _id: ObjectId; name: string; email: string; phone: string }> = {}) => {
+export const seedUser = async (overrides: Partial<{
+  _id: ObjectId;
+  name: string;
+  email: string;
+  phone: string;
+  role: 'CUSTOMER' | 'STORE_MANAGER' | 'ADMIN';
+  status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
+  assignedStoreId: ObjectId | string | null;
+}> = {}) => {
   const doc = {
     _id: overrides._id ?? new ObjectId(),
     name: overrides.name ?? 'Test Customer',
     email: overrides.email ?? `customer+${randomUUID().slice(0, 8)}@test.local`,
     phone: overrides.phone ?? '01711111111',
+    role: overrides.role ?? 'CUSTOMER',
+    status: overrides.status ?? 'ACTIVE',
+    assignedStoreId: overrides.assignedStoreId ?? null,
     createdAt: new Date(),
     updatedAt: new Date(),
   };

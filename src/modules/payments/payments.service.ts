@@ -3,7 +3,12 @@ import db, { mongoClient } from '../../config/db.ts';
 import type { AuthUser } from '../../middlewares/auth.ts';
 import { ApiError } from '../../utils/apiError.ts';
 import { parseObjectId } from '../../utils/objectId.ts';
-import { ordersCollection, checkoutIdempotencyKeysCollection, auditLogsCollection, ensureOrderIndexes, hashIdempotencyPayload, IDEMPOTENCY_RETENTION_HOURS } from '../orders/orders.model.ts';
+import { ordersCollection, auditLogsCollection, ensureOrderIndexes } from '../orders/orders.model.ts';
+import {
+  checkoutIdempotencyKeysCollection,
+  hashIdempotencyPayload,
+  IDEMPOTENCY_RETENTION_HOURS,
+} from '../checkoutIdempotencyKeys/checkoutIdempotencyKeys.model.ts';
 import type { Order, OrderPaymentStatus, OrderStatus } from '../orders/orders.model.ts';
 import { ordersService } from '../orders/orders.service.ts';
 import {

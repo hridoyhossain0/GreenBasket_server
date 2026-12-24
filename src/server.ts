@@ -2,6 +2,7 @@ import app from './app.ts';
 import { connectToMongoDB, disconnectFromMongoDB } from './config/db.ts';
 import { ensureCartIndexes } from './modules/carts/carts.model.ts';
 import { ensureCategoryIndexes } from './modules/categories/categories.model.ts';
+import { ensureCheckoutIdempotencyIndexes } from './modules/checkoutIdempotencyKeys/checkoutIdempotencyKeys.model.ts';
 import { ensureOrderIndexes } from './modules/orders/orders.model.ts';
 import { ensurePaymentIndexes } from './modules/payments/payments.model.ts';
 import { ensureProductIndexes } from './modules/products/products.model.ts';
@@ -15,6 +16,7 @@ async function bootstrap() {
   await ensureCategoryIndexes();
   await ensureProductIndexes();
   await ensureCartIndexes();
+  await ensureCheckoutIdempotencyIndexes();
   await ensureOrderIndexes();
   await ensurePaymentIndexes();
 

@@ -11,16 +11,16 @@ import { storesCollection } from '../stores/stores.model.ts';
 import {
   ADMIN_ONLY_TRANSITIONS,
   ALLOWED_ORDER_TRANSITIONS,
-  IDEMPOTENCY_RETENTION_HOURS,
+
   MAX_ORDER_NUMBER_RETRIES,
   NON_FULFILLED_TERMINAL_STATUSES,
   calculateDeliveryFeeMinor,
-  checkoutIdempotencyKeysCollection,
+
   auditLogsCollection,
   ensureOrderIndexes,
   generateOrderNumber,
   getPaymentPendingTimeoutMinutes,
-  hashIdempotencyPayload,
+
   ordersCollection,
   toOrderResponse,
   type AuditActorRole,
@@ -36,6 +36,12 @@ import {
   type OrderStatusUpdateInput,
 } from './orders.model.ts';
 import { paymentsCollection } from '../payments/payments.model.ts';
+
+import {
+  checkoutIdempotencyKeysCollection,
+  hashIdempotencyPayload,
+  IDEMPOTENCY_RETENTION_HOURS,
+} from '../checkoutIdempotencyKeys/checkoutIdempotencyKeys.model.ts';
 
 interface AuthUserDocument {
   _id: ObjectId;

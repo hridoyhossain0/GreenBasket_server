@@ -1,9 +1,10 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import type { Collection, ObjectId, WithId } from 'mongodb';
 import db from '../../config/db.ts';
 import type { UserRole } from '../../middlewares/auth.ts';
 import type { CartItemResponse } from '../carts/carts.model.ts';
 import type { ProductUnit } from '../products/products.model.ts';
+import { ensureCheckoutIdempotencyIndexes } from '../checkoutIdempotencyKeys/checkoutIdempotencyKeys.model.ts';
 
 export const ORDER_STATUSES = [
   'PENDING',
@@ -30,12 +31,8 @@ export type OrderPaymentStatus = (typeof ORDER_PAYMENT_STATUSES)[number];
 export const PAYMENT_METHODS = ['COD', 'SSLCOMMERZ'] as const;
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 
-export const IDEMPOTENCY_SCOPES = ['CHECKOUT_ORDER', 'PAYMENT_INITIATE'] as const;
-export type IdempotencyScope = (typeof IDEMPOTENCY_SCOPES)[number];
-
 export const DEFAULT_DELIVERY_FEE_MINOR = 6000;
 export const DEFAULT_FREE_DELIVERY_THRESHOLD_MINOR = 100000;
-export const IDEMPOTENCY_RETENTION_HOURS = 48;
 export const DEFAULT_PAYMENT_PENDING_TIMEOUT_MINUTES = 30;
 export const MAX_ORDER_NUMBER_RETRIES = 5;
 
@@ -183,16 +180,6 @@ export interface OrderStatusUpdateInput {
   note?: string;
 }
 
-export interface CheckoutIdempotencyDocument<T = unknown> {
-  customerId: ObjectId;
-  key: string;
-  scope: IdempotencyScope;
-  payloadHash: string;
-  result: T;
-  createdAt: Date;
-  expiresAt: Date;
-}
-
 export type AuditActorRole = UserRole | 'SYSTEM';
 
 export interface AuditLogDocument {
@@ -206,8 +193,6 @@ export interface AuditLogDocument {
 }
 
 export const ordersCollection: Collection<OrderDocument> = db.collection<OrderDocument>('orders');
-export const checkoutIdempotencyKeysCollection: Collection<CheckoutIdempotencyDocument> =
-  db.collection<CheckoutIdempotencyDocument>('checkoutIdempotencyKeys');
 export const auditLogsCollection: Collection<AuditLogDocument> =
   db.collection<AuditLogDocument>('auditLogs');
 
@@ -231,14 +216,7 @@ export const ensureOrderIndexes = async (): Promise<void> => {
   );
   await ordersCollection.createIndex({ checkoutGroupId: 1 }, { name: 'order_checkout_group_idx' });
 
-  await checkoutIdempotencyKeysCollection.createIndex(
-    { customerId: 1, scope: 1, key: 1 },
-    { unique: true, name: 'uniq_checkout_idempotency_key' },
-  );
-  await checkoutIdempotencyKeysCollection.createIndex(
-    { expiresAt: 1 },
-    { name: 'checkout_idempotency_expires_ttl_idx', expireAfterSeconds: 0 },
-  );
+  await ensureCheckoutIdempotencyIndexes();
 
   await auditLogsCollection.createIndex(
     { targetType: 1, targetId: 1, createdAt: -1 },
@@ -271,21 +249,6 @@ export const generateOrderNumber = (now = new Date()): string => {
   return `GB-${year}${month}${day}-${suffix}`;
 };
 
-const canonicalize = (value: unknown): unknown => {
-  if (Array.isArray(value)) return value.map(canonicalize);
-  if (value !== null && typeof value === 'object') {
-    return Object.fromEntries(
-      Object.keys(value as Record<string, unknown>)
-        .sort()
-        .map((key) => [key, canonicalize((value as Record<string, unknown>)[key])]),
-    );
-  }
-  return value;
-};
-
-/** Stable SHA-256 digest of the business payload for idempotency comparison. */
-export const hashIdempotencyPayload = (payload: unknown): string =>
-  createHash('sha256').update(JSON.stringify(canonicalize(payload))).digest('hex');
 
 const readPositiveIntegerEnv = (name: string, fallback: number): number => {
   const raw = process.env[name];

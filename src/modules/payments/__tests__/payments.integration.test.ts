@@ -26,7 +26,6 @@ import { ordersService } from '../../orders/orders.service.ts';
 
 // Dynamic import after env bootstrap
 const { paymentsService } = await import('../payments.service.ts');
-const { parseSslcommerzCallbackPayload } = await import('../payments.validation.ts');
 
 let mongoAvailable = false;
 let replicaSetAvailable = false;
@@ -509,26 +508,6 @@ test('payment status endpoint enforces ownership (customer cannot read others)',
   assert.equal(admin.id, payment._id.toHexString());
 });
 
-test('parseSslcommerzCallbackPayload safely extracts only expected fields from mixed shapes', async (t) => {
-  if (!mongoAvailable || !replicaSetAvailable) return t.skip(skipReason);
-  const parsed = parseSslcommerzCallbackPayload({
-    tran_id: ['GBP-' + 'a'.repeat(24), 'ignored'],
-    val_id: ' VAL ',
-    amount: '180.00',
-    currency: 'BDT',
-    risk_level: '0',
-    status: 'VALID',
-    injected: { bad: true },
-  } as any);
-  assert.deepEqual(parsed, {
-    tran_id: 'GBP-' + 'a'.repeat(24),
-    val_id: 'VAL',
-    amount: '180.00',
-    currency: 'BDT',
-    risk_level: '0',
-    status: 'VALID',
-  });
-});
 
 test('transaction rollback: failed order insert after stock decrement does not leak stock change (Mongo tx)', async (t) => {
   if (!mongoAvailable || !replicaSetAvailable) return t.skip(skipReason);

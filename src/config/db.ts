@@ -1,11 +1,7 @@
 import { MongoClient } from 'mongodb';
-import 'dotenv/config';
+import { MONGODB_DB_NAME, MONGODB_URI, getRequiredEnv } from './env.ts';
 
-const mongoUri = process.env.MONGODB_URI;
-
-if (!mongoUri) {
-  throw new Error('MONGODB_URI is required.');
-}
+const mongoUri = getRequiredEnv('MONGODB_URI', MONGODB_URI());
 
 export const mongoClient = new MongoClient(mongoUri);
 
@@ -15,7 +11,7 @@ export async function connectToMongoDB() {
   return mongoClient;
 }
 
-const db = mongoClient.db(process.env.MONGODB_DB_NAME || 'GreenBasket');
+const db = mongoClient.db(MONGODB_DB_NAME());
 
 export default db;
 

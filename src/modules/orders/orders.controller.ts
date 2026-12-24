@@ -7,11 +7,11 @@ import { ordersService } from './orders.service.ts';
 import {
   parseCheckoutOrderRequest,
   parseCheckoutQuoteRequest,
-  parseIdempotencyKey,
   parseListManagerOrdersQuery,
   parseOrderIdParam,
   parseOrderStatusUpdateRequest,
 } from './orders.validation.ts';
+import { parseIdempotencyKey } from '../checkoutIdempotencyKeys/checkoutIdempotencyKeys.validation.ts';
 
 const requireAuthUser = (req: Request) => {
   if (!req.authUser) {
