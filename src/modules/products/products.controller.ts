@@ -5,8 +5,8 @@ import { sendSuccess } from '../../utils/http.ts';
 import { productsService } from './products.service.ts';
 import {
   parseCreateProductInput,
+  parseListManagerProductsQuery,
   parseListProductsQuery,
-  parsePageAndLimit,
   parseUpdateProductInput,
 } from './products.validation.ts';
 
@@ -48,8 +48,8 @@ const getProductDetails = asyncHandler(async (req: Request, res: Response) => {
 
 const listManagerProducts = asyncHandler(async (req: Request, res: Response) => {
   const authUser = requireAuthUser(req);
-  const { page, limit } = parsePageAndLimit(req.query);
-  const { items, meta } = await productsService.listManagerProducts(authUser, page, limit);
+  const query = parseListManagerProductsQuery(req.query);
+  const { items, meta } = await productsService.listManagerProducts(authUser, query);
   return sendSuccess(res, items, 200, meta);
 });
 

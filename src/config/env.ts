@@ -1,3 +1,4 @@
+import path from 'node:path';
 import 'dotenv/config';
 
 const readString = (name: string): string | undefined => {
@@ -69,6 +70,14 @@ export const BETTER_AUTH_JWT_ISSUER = () => readString('BETTER_AUTH_JWT_ISSUER')
 export const BETTER_AUTH_JWT_AUDIENCE = () => readString('BETTER_AUTH_JWT_AUDIENCE') ?? BETTER_AUTH_BASE_URL();
 export const BETTER_AUTH_USER_COLLECTION = () => readString('BETTER_AUTH_USER_COLLECTION') ?? 'user';
 
+export const UPLOAD_PROVIDER = () => (readString('UPLOAD_PROVIDER') ?? 'local').toLowerCase();
+export const UPLOAD_DIR = () => readString('UPLOAD_DIR') ?? path.resolve(process.cwd(), '.uploads');
+export const UPLOAD_BUCKET = () => readString('UPLOAD_BUCKET');
+export const UPLOAD_ACCESS_KEY = () => readString('UPLOAD_ACCESS_KEY');
+export const UPLOAD_SECRET_KEY = () => readString('UPLOAD_SECRET_KEY');
+export const UPLOAD_ENDPOINT = () => readString('UPLOAD_ENDPOINT');
+export const UPLOAD_PUBLIC_BASE_URL = () => readString('UPLOAD_PUBLIC_BASE_URL');
+
 export const getRequiredEnv = (name: string, value: string | undefined): string => {
   if (!value) {
     throw new Error(`${name} is required.`);
@@ -86,4 +95,18 @@ export const getBetterAuthSecret = (): string => {
   }
   if (IS_TEST()) return 'test-better-auth-secret-please-replace-32-chars';
   throw new Error('BETTER_AUTH_SECRET is required.');
+};
+
+export const GEMINI_API_KEY = () => readString('GEMINI_API_KEY') ?? readString('GOOGLE_AI_API_KEY');
+export const GEMINI_MODEL = () => readString('GEMINI_MODEL') ?? 'gemini-1.5-flash';
+
+export const getGeminiApiKey = (): string => {
+  const key = GEMINI_API_KEY();
+  if (key) return key;
+  if (IS_TEST()) return 'test-gemini-api-key';
+  throw new Error('GEMINI_API_KEY is required.');
+};
+
+export const getGeminiModel = (): string => {
+  return GEMINI_MODEL();
 };

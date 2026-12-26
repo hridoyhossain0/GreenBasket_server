@@ -1,10 +1,12 @@
-import { ObjectId, type Document } from 'mongodb';
+import { ObjectId, type ClientSession, type Document, type Filter } from 'mongodb';
+import { mongoClient } from '../../config/db.ts';
 import type { AuthUser } from '../../middlewares/auth.ts';
 import type { PaginationMeta } from '../../utils/http.ts';
 import { ApiError } from '../../utils/apiError.ts';
 import { parseObjectId } from '../../utils/objectId.ts';
 import { categoriesCollection } from '../categories/categories.model.ts';
 import { categoriesService } from '../categories/categories.service.ts';
+import { auditLogsCollection, ensureOrderIndexes } from '../orders/orders.model.ts';
 import { ensureStoreIndexes, storesCollection } from '../stores/stores.model.ts';
 import {
   DEFAULT_LOW_STOCK_THRESHOLD,
@@ -14,8 +16,10 @@ import {
   toProductResponse,
   type ArchiveResult,
   type CreateProductInput,
+  type ListManagerProductsQuery,
   type ListProductsQuery,
   type Product,
+  type ProductDocument,
   type ProductResponse,
   type ProductSort,
   type UpdateProductInput,
@@ -301,22 +305,54 @@ const assertActiveCategory = async (categoryId: string): Promise<ObjectId> => {
   return _id;
 };
 
+const escapeRegExp = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+const appendProductAuditLog = async (
+  entry: {
+    actorId: string;
+    action: string;
+    productId: string;
+    safeMetadata: Record<string, unknown>;
+  },
+  session?: ClientSession,
+): Promise<void> => {
+  await auditLogsCollection.insertOne(
+    {
+      actorId: entry.actorId,
+      actorRole: 'STORE_MANAGER',
+      action: entry.action,
+      targetType: 'product',
+      targetId: entry.productId,
+      safeMetadata: entry.safeMetadata,
+      createdAt: new Date(),
+    },
+    session ? { session } : undefined,
+  );
+};
+
 const listManagerProducts = async (
   authUser: AuthUser,
-  page: number,
-  limit: number,
+  query: ListManagerProductsQuery,
 ): Promise<{ items: ProductResponse[]; meta: PaginationMeta }> => {
   await ensureProductIndexes();
   const storeId = await assertManagerStoreAccess(authUser);
+  const { page, limit } = query;
+
+  const filter: Filter<ProductDocument> = { storeId };
+  if (query.isActive !== undefined) filter.isActive = query.isActive;
+  if (query.q) {
+    const pattern = new RegExp(escapeRegExp(query.q), 'i');
+    filter.$or = [{ name: pattern }, { normalizedName: pattern }, { description: pattern }];
+  }
 
   const [products, totalItems] = await Promise.all([
     productsCollection
-      .find({ storeId })
+      .find(filter)
       .sort({ updatedAt: -1, _id: -1 })
       .skip((page - 1) * limit)
       .limit(limit)
       .toArray(),
-    productsCollection.countDocuments({ storeId }),
+    productsCollection.countDocuments(filter),
   ]);
 
   const items = await enrichProducts(products as Product[]);
@@ -336,6 +372,7 @@ const createProduct = async (
   input: CreateProductInput,
 ): Promise<ProductResponse> => {
   await ensureProductIndexes();
+  await ensureOrderIndexes();
   const storeId = await assertManagerStoreAccess(authUser);
   const categoryId = await assertActiveCategory(input.categoryId);
   assertProductPriceInvariant(input.regularPriceMinor, input.discountedPriceMinor ?? null);
@@ -360,7 +397,31 @@ const createProduct = async (
     updatedAt: now,
   };
 
-  await productsCollection.insertOne(product);
+  const session = mongoClient.startSession();
+  try {
+    await session.withTransaction(async () => {
+      await productsCollection.insertOne(product, { session });
+      await appendProductAuditLog(
+        {
+          actorId: authUser.id,
+          action: 'PRODUCT_CREATED',
+          productId: product._id.toHexString(),
+          safeMetadata: {
+            storeId: storeId.toHexString(),
+            name: product.name,
+            unit: product.unit,
+            regularPriceMinor: product.regularPriceMinor,
+            stockQuantity: product.stockQuantity,
+            isActive: product.isActive,
+          },
+        },
+        session,
+      );
+    });
+  } finally {
+    await session.endSession();
+  }
+
   const [response] = await enrichProducts([product]);
   return response;
 };
@@ -400,35 +461,92 @@ const updateProduct = async (
     set.discountedPriceMinor !== undefined ? set.discountedPriceMinor : existing.discountedPriceMinor;
   assertProductPriceInvariant(mergedRegular, mergedDiscounted ?? null);
 
-  const updated = await productsCollection.findOneAndUpdate(
-    { _id, storeId },
-    { $set: set },
-    { returnDocument: 'after' },
-  );
+  await ensureOrderIndexes();
+  const session = mongoClient.startSession();
+  let updated: Product | null = null;
+  try {
+    await session.withTransaction(async () => {
+      updated = (await productsCollection.findOneAndUpdate(
+        { _id, storeId },
+        { $set: set },
+        { returnDocument: 'after', session },
+      )) as Product | null;
+      if (!updated) {
+        throw new ApiError(404, 'RESOURCE_NOT_FOUND', 'The requested product was not found.', { productId });
+      }
+
+      await appendProductAuditLog(
+        {
+          actorId: authUser.id,
+          action: 'PRODUCT_UPDATED',
+          productId: updated._id.toHexString(),
+          safeMetadata: {
+            storeId: storeId.toHexString(),
+            name: updated.name,
+            changedFields: Object.keys(input),
+            isActive: updated.isActive,
+            stockQuantity: updated.stockQuantity,
+            regularPriceMinor: updated.regularPriceMinor,
+            discountedPriceMinor: updated.discountedPriceMinor,
+          },
+        },
+        session,
+      );
+    });
+  } finally {
+    await session.endSession();
+  }
   if (!updated) {
     throw new ApiError(404, 'RESOURCE_NOT_FOUND', 'The requested product was not found.', { productId });
   }
 
-  const [response] = await enrichProducts([updated as Product]);
+  const [response] = await enrichProducts([updated]);
   return response;
 };
 
 /** Soft archive only; order items retain their price/name snapshots. */
 const archiveProduct = async (authUser: AuthUser, productId: string): Promise<ArchiveResult> => {
   await ensureProductIndexes();
+  await ensureOrderIndexes();
   const storeId = await assertManagerStoreAccess(authUser);
   const _id = parseObjectId(productId, 'productId');
 
-  const archived = await productsCollection.findOneAndUpdate(
-    { _id, storeId },
-    { $set: { isActive: false, updatedAt: new Date() } },
-    { returnDocument: 'after' },
-  );
-  if (!archived) {
+  const session = mongoClient.startSession();
+  let archived: Product | null = null;
+  try {
+    await session.withTransaction(async () => {
+      archived = (await productsCollection.findOneAndUpdate(
+        { _id, storeId },
+        { $set: { isActive: false, updatedAt: new Date() } },
+        { returnDocument: 'after', session },
+      )) as Product | null;
+      if (!archived) {
+        throw new ApiError(404, 'RESOURCE_NOT_FOUND', 'The requested product was not found.', { productId });
+      }
+
+      await appendProductAuditLog(
+        {
+          actorId: authUser.id,
+          action: 'PRODUCT_ARCHIVED',
+          productId: archived._id.toHexString(),
+          safeMetadata: {
+            storeId: storeId.toHexString(),
+            name: archived.name,
+            isActive: false,
+          },
+        },
+        session,
+      );
+    });
+  } finally {
+    await session.endSession();
+  }
+  const finalProduct = archived as Product | null;
+  if (!finalProduct) {
     throw new ApiError(404, 'RESOURCE_NOT_FOUND', 'The requested product was not found.', { productId });
   }
 
-  return { productId: archived._id.toHexString(), archived: true };
+  return { productId: finalProduct._id.toHexString(), archived: true };
 };
 
 export const productsService = {

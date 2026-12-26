@@ -5,6 +5,7 @@ import {
   PRODUCT_SORTS,
   PRODUCT_UNITS,
   type CreateProductInput,
+  type ListManagerProductsQuery,
   type ListProductsQuery,
   type ProductImage,
   type ProductSort,
@@ -351,6 +352,20 @@ export const parsePageAndLimit = (query: unknown): { page: number; limit: number
   const page = readQueryInteger(payload, 'page', 1, 100000) ?? 1;
   const limit = readQueryInteger(payload, 'limit', 1, 50) ?? 12;
   return { page, limit };
+};
+
+export const parseListManagerProductsQuery = (query: unknown): ListManagerProductsQuery => {
+  const payload = requireRecord(query, 'Query parameters');
+  const { page, limit } = parsePageAndLimit(payload);
+  const q = readQueryString(payload, 'q', 120);
+  const isActive = readQueryBoolean(payload, 'isActive');
+
+  return {
+    ...(q ? { q } : {}),
+    ...(isActive !== undefined ? { isActive } : {}),
+    page,
+    limit,
+  };
 };
 
 export const parseListProductsQuery = (query: unknown): ListProductsQuery => {

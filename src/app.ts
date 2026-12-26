@@ -6,6 +6,7 @@ import { auth } from './config/auth.ts';
 import { BETTER_AUTH_TRUSTED_ORIGINS, BETTER_AUTH_USER_COLLECTION } from './config/env.ts';
 import db from './config/db.ts';
 import router from './route/index.ts';
+import { mediaRouter } from './modules/uploads/uploads.routes.ts';
 import { errorHandler, notFoundHandler } from './middlewares/errorHandler.ts';
 
 const app: Express = express();
@@ -78,6 +79,9 @@ app.use(express.urlencoded({ extended: true }));
 app.get('/health', (_req: Request, res: Response) => {
   res.status(200).json({ success: true, data: { status: 'ok' } });
 });
+
+// Local-disk media route (public read; validated writes only via /api/v1/uploads/product-image).
+app.use('/media', mediaRouter);
 
 app.use('/api/v1', router);
 app.use(notFoundHandler);

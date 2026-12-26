@@ -61,6 +61,18 @@ const sendResetPasswordEmail = async (input: { to: string; url: string }) => {
 const isAllowedPublicRole = (value: unknown): value is 'CUSTOMER' | 'STORE_MANAGER' =>
   value === 'CUSTOMER' || value === 'STORE_MANAGER';
 
+const PASSWORD_POLICY_MESSAGE =
+  'Password must be at least 6 characters long and contain at least one uppercase and one lowercase letter.';
+
+const assertPasswordPolicy = (value: unknown): void => {
+  if (typeof value !== 'string') {
+    throw new APIError('BAD_REQUEST', { code: 'VALIDATION_ERROR', message: PASSWORD_POLICY_MESSAGE });
+  }
+  if (value.length < 6 || !/[A-Z]/.test(value) || !/[a-z]/.test(value)) {
+    throw new APIError('BAD_REQUEST', { code: 'VALIDATION_ERROR', message: PASSWORD_POLICY_MESSAGE });
+  }
+};
+
 const normalizePhotoUrl = (value: unknown): string | undefined => {
   if (value === undefined || value === null || value === '') return undefined;
   if (typeof value !== 'string') {
@@ -145,7 +157,8 @@ export const auth = betterAuth({
         type: 'string',
         required: true,
         defaultValue: 'CUSTOMER',
-        input: true,
+        // Prevent Better Auth's update-user / sign-up input parser from accepting client-supplied roles.
+        input: false,
       },
       status: {
         type: 'string',
@@ -179,7 +192,12 @@ export const auth = betterAuth({
             return { data: { ...base, role: 'CUSTOMER' } };
           }
 
-          const requestedRole = (user as { role?: unknown }).role;
+          const rawBody = (context as { body?: { role?: unknown; password?: unknown } } | null)?.body;
+          assertPasswordPolicy(rawBody?.password);
+
+          // role.input = false strips role from the parsed user object, so inspect the raw signup body.
+          // Public registration may request CUSTOMER or STORE_MANAGER only; ADMIN is never public.
+          const requestedRole = rawBody?.role ?? (user as { role?: unknown }).role;
           if (requestedRole !== undefined && !isAllowedPublicRole(requestedRole)) {
             throw new APIError('FORBIDDEN', {
               code: 'INVALID_SIGNUP_ROLE',
@@ -190,7 +208,7 @@ export const auth = betterAuth({
           return {
             data: {
               ...base,
-              role: requestedRole ?? 'CUSTOMER',
+              role: requestedRole === 'STORE_MANAGER' ? 'STORE_MANAGER' : 'CUSTOMER',
             },
           };
         },

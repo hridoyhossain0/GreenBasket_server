@@ -116,6 +116,13 @@ export interface ListProductsQuery {
   limit: number;
 }
 
+export interface ListManagerProductsQuery {
+  q?: string;
+  isActive?: boolean;
+  page: number;
+  limit: number;
+}
+
 export interface ArchiveResult {
   productId: string;
   archived: true;

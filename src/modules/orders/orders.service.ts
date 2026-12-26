@@ -436,12 +436,13 @@ const createOrderFromCart = async (
 
 const listCustomerOrders = async (
   authUser: AuthUser,
+  status: OrderStatus | undefined,
   page: number,
   limit: number,
 ): Promise<{ items: OrderResponse[]; meta: PaginationMeta }> => {
   await ensureOrderIndexes();
   const customerId = parseObjectId(authUser.id, 'customerId');
-  const filter = { customerId };
+  const filter = { customerId, ...(status ? { status } : {}) };
 
   const [orders, totalItems] = await Promise.all([
     ordersCollection

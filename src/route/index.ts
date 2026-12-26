@@ -9,6 +9,8 @@ import paymentsRouter from '../modules/payments/payments.routes.ts';
 import customerRouter from '../modules/customer/customer.routes.ts';
 import managerRouter from '../modules/manager/manager.routes.ts';
 import adminRouter from '../modules/admin/admin.routes.ts';
+import aiRouter from '../modules/ai/ai.routes.ts';
+import uploadsRouter from '../modules/uploads/uploads.routes.ts';
 
 const router = Router();
 
@@ -22,5 +24,7 @@ router.use('/', paymentsRouter);
 router.use('/', customerRouter);
 router.use('/', managerRouter);
 router.use('/', adminRouter);
+router.use('/', aiRouter);
+router.use('/', uploadsRouter);
 
 export default router;

@@ -2,11 +2,11 @@ import type { Request, Response } from 'express';
 import { asyncHandler } from '../../utils/asyncHandler.ts';
 import { ApiError } from '../../utils/apiError.ts';
 import { sendSuccess } from '../../utils/http.ts';
-import { parsePageAndLimit } from '../products/products.validation.ts';
 import { ordersService } from './orders.service.ts';
 import {
   parseCheckoutOrderRequest,
   parseCheckoutQuoteRequest,
+  parseListCustomerOrdersQuery,
   parseListManagerOrdersQuery,
   parseOrderIdParam,
   parseOrderStatusUpdateRequest,
@@ -37,8 +37,8 @@ const createCheckoutOrder = asyncHandler(async (req: Request, res: Response) => 
 
 const listMyOrders = asyncHandler(async (req: Request, res: Response) => {
   const authUser = requireAuthUser(req);
-  const { page, limit } = parsePageAndLimit(req.query);
-  const { items, meta } = await ordersService.listCustomerOrders(authUser, page, limit);
+  const { status, page, limit } = parseListCustomerOrdersQuery(req.query);
+  const { items, meta } = await ordersService.listCustomerOrders(authUser, status, page, limit);
   return sendSuccess(res, items, 200, meta);
 });
 

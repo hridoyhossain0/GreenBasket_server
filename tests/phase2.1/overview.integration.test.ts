@@ -68,8 +68,8 @@ const createUser = async (
       name: `Test ${role}`,
       email: `phase21_${role.toLowerCase()}_${randomUUID()}@example.com`,
       password: 'Password123!',
-      // Public registration forbids ADMIN; seed admin role directly in the BA user collection.
-      role: role === 'ADMIN' ? 'CUSTOMER' : role,
+      // Public registration allows CUSTOMER only; privileged roles are seeded directly in the BA user collection.
+      role: 'CUSTOMER',
     }),
   });
   if (response.status !== 200) {
@@ -79,7 +79,7 @@ const createUser = async (
   const id = new ObjectId(body.user.id);
 
   const updates: Record<string, unknown> = {};
-  if (role === 'ADMIN') updates.role = 'ADMIN';
+  if (role === 'ADMIN' || role === 'STORE_MANAGER') updates.role = role;
   if (options.assignedStoreId !== undefined) updates.assignedStoreId = options.assignedStoreId;
   if (options.status !== undefined) updates.status = options.status;
   if (Object.keys(updates).length > 0) {

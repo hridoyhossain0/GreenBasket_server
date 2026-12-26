@@ -15,6 +15,9 @@
 # testing
 /coverage
 
+# local product image uploads
+/.uploads
+
 # next.js
 /.next/
 /out/

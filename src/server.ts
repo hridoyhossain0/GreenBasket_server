@@ -7,11 +7,13 @@ import { ensureOrderIndexes } from './modules/orders/orders.model.ts';
 import { ensurePaymentIndexes } from './modules/payments/payments.model.ts';
 import { ensureProductIndexes } from './modules/products/products.model.ts';
 import { ensureStoreIndexes } from './modules/stores/stores.model.ts';
+import { ensureUserIndexes } from './modules/users/users.service.ts';
 
 const port = Number(process.env.PORT || 3000);
 
 async function bootstrap() {
   await connectToMongoDB();
+  await ensureUserIndexes();
   await ensureStoreIndexes();
   await ensureCategoryIndexes();
   await ensureProductIndexes();

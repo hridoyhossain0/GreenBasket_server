@@ -125,7 +125,7 @@ export const parseOrderStatusUpdateRequest = (body: unknown): OrderStatusUpdateI
   };
 };
 
-export const parseListManagerOrdersQuery = (query: unknown): {
+const parseListOrdersQuery = (query: unknown): {
   status?: OrderStatus;
   page: number;
   limit: number;
@@ -140,3 +140,7 @@ export const parseListManagerOrdersQuery = (query: unknown): {
     limit,
   };
 };
+
+export const parseListManagerOrdersQuery = parseListOrdersQuery;
+
+export const parseListCustomerOrdersQuery = parseListOrdersQuery;

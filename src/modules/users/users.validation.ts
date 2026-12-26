@@ -1,14 +1,49 @@
+import type { UserStatus } from '../../middlewares/auth.ts';
 import { ApiError } from '../../utils/apiError.ts';
+import { parseObjectId } from '../../utils/objectId.ts';
 
 type UnknownRecord = Record<string, unknown>;
 
 const isRecord = (value: unknown): value is UnknownRecord =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
+const USER_STATUSES: readonly UserStatus[] = ['ACTIVE', 'INACTIVE', 'SUSPENDED'];
+
 export interface UpdateProfileInput {
   name?: string;
   image?: string | null;
 }
+
+export interface AccountStatusUpdateInput {
+  status: UserStatus;
+}
+
+export const parseUserIdParam = (value: unknown): string => {
+  if (typeof value !== 'string' || !/^[a-fA-F0-9]{24}$/.test(value)) {
+    throw new ApiError(400, 'VALIDATION_ERROR', 'userId must be a valid ObjectId.', { field: 'userId' });
+  }
+  return parseObjectId(value, 'userId').toHexString();
+};
+
+export const parseAccountStatusUpdateRequest = (body: unknown): AccountStatusUpdateInput => {
+  if (!isRecord(body)) {
+    throw new ApiError(400, 'VALIDATION_ERROR', 'Request body must be a JSON object.');
+  }
+
+  const unknownFields = Object.keys(body).filter((key) => key !== 'status');
+  if (unknownFields.length > 0) {
+    throw new ApiError(400, 'VALIDATION_ERROR', 'Request contains unsupported fields.', { fields: unknownFields });
+  }
+
+  if (typeof body.status !== 'string' || !USER_STATUSES.includes(body.status as UserStatus)) {
+    throw new ApiError(400, 'VALIDATION_ERROR', `status must be one of: ${USER_STATUSES.join(', ')}.`, {
+      field: 'status',
+      allowed: USER_STATUSES,
+    });
+  }
+
+  return { status: body.status as UserStatus };
+};
 
 export const parseUpdateProfileInput = (value: unknown): UpdateProfileInput => {
   if (!isRecord(value)) {

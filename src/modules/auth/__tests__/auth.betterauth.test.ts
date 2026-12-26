@@ -97,7 +97,7 @@ test('email/password sign-up applies secure cookie attributes, public role allow
   const { res, json, setCookie } = await signUp({
     name: 'Customer One',
     email,
-    password: 'password123',
+    password: 'Password123',
     photoUrl: 'https://images.greenbasket.test/avatar.png',
     role: 'CUSTOMER',
     status: 'SUSPENDED',
@@ -118,30 +118,87 @@ test('email/password sign-up applies secure cookie attributes, public role allow
   assert.equal(user!.image, 'https://images.greenbasket.test/avatar.png');
 });
 
-test('public sign-up rejects ADMIN role and allows STORE_MANAGER without assignment', async (t) => {
+test('public sign-up allows CUSTOMER and STORE_MANAGER roles and rejects ADMIN', async (t) => {
   if (!mongoAvailable) return t.skip(skipReason);
+  for (const role of ['CUSTOMER', 'STORE_MANAGER'] as const) {
+    const attempt = await signUp({
+      name: `Public ${role}`,
+      email: `public-${role.toLowerCase()}-${Date.now()}@test.local`,
+      password: 'Password123',
+      role,
+    });
+    assert.equal(attempt.res.status, 200, JSON.stringify(attempt.json));
+    const stored = await users().findOne({ email: attempt.json.user.email });
+    assert.equal(stored?.role, role);
+  }
+
   const adminAttempt = await signUp({
-    name: 'Evil Admin',
-    email: `admin-${Date.now()}@test.local`,
-    password: 'password123',
+    name: 'Evil ADMIN',
+    email: `evil-admin-${Date.now()}@test.local`,
+    password: 'Password123',
     role: 'ADMIN',
   });
   assert.equal(adminAttempt.res.status, 403);
-  assert.equal(adminAttempt.json?.code ?? adminAttempt.json?.error?.code, 'INVALID_SIGNUP_ROLE');
+  assert.equal(
+    adminAttempt.json?.code ?? adminAttempt.json?.error?.code,
+    'INVALID_SIGNUP_ROLE',
+  );
   assert.equal(await users().countDocuments({ role: 'ADMIN' }), 0);
+});
 
-  const managerEmail = `manager-${Date.now()}@test.local`;
-  const managerAttempt = await signUp({
-    name: 'Manager One',
-    email: managerEmail,
-    password: 'password123',
-    role: 'STORE_MANAGER',
+test('public sign-up enforces password policy (uppercase, lowercase, minimum 6)', async (t) => {
+  if (!mongoAvailable) return t.skip(skipReason);
+  for (const password of ['lowercase123', 'UPPERCASE123', 'Abc12']) {
+    const attempt = await signUp({
+      name: 'Weak Password',
+      email: `weak-${Date.now()}-${Math.random()}@test.local`,
+      password,
+      role: 'CUSTOMER',
+    });
+    assert.equal(attempt.res.status, 400, JSON.stringify(attempt.json));
+  }
+  assert.equal(await users().countDocuments({}), 0);
+});
+
+test('authenticated users cannot escalate their own role via Better Auth update-user', async (t) => {
+  if (!mongoAvailable) return t.skip(skipReason);
+  const email = `self-role-${Date.now()}@test.local`;
+  const { res: signUpRes, sessionCookie } = await signUp({
+    name: 'Regular Customer',
+    email,
+    password: 'Password123',
   });
-  assert.equal(managerAttempt.res.status, 200, JSON.stringify(managerAttempt.json));
-  const storedManager = await users().findOne({ email: managerEmail });
-  assert.ok(storedManager);
-  assert.equal(storedManager!.status, 'ACTIVE');
-  assert.equal(storedManager!.assignedStoreId, null);
+  assert.equal(signUpRes.status, 200, JSON.stringify(signUpRes));
+
+  for (const role of ['ADMIN', 'STORE_MANAGER']) {
+    const attempt = await fetch(`${baseUrl}/api/auth/update-user`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        cookie: sessionCookie,
+        origin: 'http://localhost:3000',
+      },
+      body: JSON.stringify({ role }),
+    });
+    assert.ok(attempt.status >= 400, `${role} self-escalation must be rejected`);
+    const stored = await users().findOne({ email });
+    assert.equal(stored?.role, 'CUSTOMER');
+  }
+
+  // Legitimate profile updates still work.
+  const profileRes = await fetch(`${baseUrl}/api/auth/update-user`, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      cookie: sessionCookie,
+      origin: 'http://localhost:3000',
+    },
+    body: JSON.stringify({ name: 'Updated Customer' }),
+  });
+  assert.equal(profileRes.status, 200, await profileRes.text());
+  const stored = await users().findOne({ email });
+  assert.equal(stored?.name, 'Updated Customer');
+  assert.equal(stored?.role, 'CUSTOMER');
 });
 
 test('Better Auth JWT token verifies via JWKS and grants /users/me profile access', async (t) => {
@@ -150,7 +207,7 @@ test('Better Auth JWT token verifies via JWKS and grants /users/me profile acces
   const { res: signUpRes, sessionCookie } = await signUp({
     name: 'JWT User',
     email,
-    password: 'password123',
+    password: 'Password123',
     role: 'CUSTOMER',
   });
   assert.equal(signUpRes.status, 200);
@@ -220,7 +277,7 @@ test('inactive account is denied session/token endpoints and previously issued J
   const { sessionCookie } = await signUp({
     name: 'Inactive User',
     email,
-    password: 'password123',
+    password: 'Password123',
     role: 'CUSTOMER',
   });
   const tokenRes = await fetch(`${baseUrl}/api/auth/token`, { headers: { cookie: sessionCookie } });
