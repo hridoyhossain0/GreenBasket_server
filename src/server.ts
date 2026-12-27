@@ -1,4 +1,5 @@
 import app from './app.ts';
+import 'dotenv/config'
 import { connectToMongoDB, disconnectFromMongoDB } from './config/db.ts';
 import { ensureCartIndexes } from './modules/carts/carts.model.ts';
 import { ensureCategoryIndexes } from './modules/categories/categories.model.ts';

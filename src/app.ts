@@ -1,3 +1,5 @@
+import { connectToMongoDB } from './config/db.ts';
+import 'dotenv/config'
 import cors from 'cors';
 import express, { type Express, type Request, type Response } from 'express';
 import { fromNodeHeaders, toNodeHandler } from 'better-auth/node';
@@ -30,6 +32,18 @@ app.use(
     allowedHeaders: ['Content-Type', 'Authorization', 'Idempotency-Key', 'X-Request-Id'],
   }),
 );
+
+let mongoReady: Promise<unknown> | null = null;
+app.use(async (_req, _res, next) => {
+  try {
+    mongoReady ??= connectToMongoDB();
+    await mongoReady;
+    next();
+  } catch (err) {
+    mongoReady = null;
+    next(err);
+  }
+});
 
 // Deny token issuance / session reads for deactivated or suspended accounts, including existing sessions.
 app.use('/api/auth', async (req: Request, res: Response, next) => {
