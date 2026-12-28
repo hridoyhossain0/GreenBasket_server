@@ -145,7 +145,7 @@ export const auth = betterAuth({
   advanced: {
     defaultCookieAttributes: {
       httpOnly: true,
-      sameSite: 'lax',
+      sameSite: 'none',
       secure: IS_PRODUCTION(),
       path: '/',
     },
